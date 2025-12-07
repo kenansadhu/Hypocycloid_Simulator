@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Hypocycloid Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+            --panel: #ffffff;
+            --text: #1e293b;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar Controls */
+        .controls {
+            width: 340px; /* Slightly wider to fit number inputs comfortably */
+            background: var(--panel);
+            padding: 20px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            overflow-y: auto;
+            z-index: 10;
+        }
+
+        h1 { font-size: 1.2rem; margin-top: 0; color: var(--primary); }
+        
+        .control-group {
+            border: 1px solid #e2e8f0;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #475569;
+        }
+
+        /* Input styling */
+        input[type="range"] { 
+            width: 100%; 
+            cursor: pointer; 
+            margin-top: 8px;
+        }
+        
+        /* Number inputs next to labels */
+        input[type="number"] { 
+            width: 70px; 
+            padding: 4px 8px; 
+            border: 1px solid #cbd5e1; 
+            border-radius: 4px; 
+            font-family: monospace;
+            font-size: 0.9rem;
+            text-align: right;
+        }
+
+        input[type="color"] { width: 100%; height: 35px; border: none; cursor: pointer; margin-top: 5px; }
+
+        .row { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 5px;
+        }
+
+        /* Buttons */
+        .btn-container { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+        
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:hover { opacity: 0.9; }
+
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-secondary { background-color: #64748b; color: white; }
+        .btn-record { background-color: #dc2626; color: white; }
+        .btn-record.recording { animation: pulse 1.5s infinite; }
+
+        /* Main Canvas Area */
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #e2e8f0;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        canvas {
+            background: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            border-radius: 4px;
+        }
+
+        .status {
+            font-size: 0.8rem;
+            color: #64748b;
+            text-align: center;
+            margin-top: 5px;
+            min-height: 1.2em;
+        }
+
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div class="controls">
+        <h1>Hypocycloid Sim</h1>
+        
+        <div class="control-group">
+            <div class="row">
+                <label for="num-R">Outer Radius (R)</label>
+                <input type="number" id="num-R" value="150" min="10">
+            </div>
+            <input type="range" id="range-R" min="50" max="300" value="150">
+
+            <div style="margin-bottom: 15px;"></div>
+
+            <div class="row">
+                <label for="num-r">Rolling Radius (r)</label>
+                <input type="number" id="num-r" value="52" min="1">
+            </div>
+            <input type="range" id="range-r" min="10" max="150" value="52">
+            
+            <div style="margin-bottom: 15px;"></div>
+
+            <div class="row">
+                <label>Animation Speed</label>
+            </div>
+            <input type="range" id="input-speed" min="1" max="20" value="5">
+        </div>
+
+        <div class="control-group">
+            <label>Pen Color</label>
+            <input type="color" id="input-color" value="#dc2626">
+            
+            <label style="margin-top:10px;">Line Thickness</label>
+            <input type="range" id="input-width" min="1" max="5" value="2">
+        </div>
+
+        <div class="btn-container">
+            <button class="btn-secondary" id="btn-reset">Reset</button>
+            <button class="btn-primary" id="btn-pause">Pause/Play</button>
+        </div>
+        
+        <hr>
+        
+        <div class="btn-container">
+            <button class="btn-record" id="btn-gif">Record GIF</button>
+        </div>
+        <div id="status-text" class="status">Ready</div>
+        
+        <div style="margin-top: 20px; font-size: 0.75rem; color: #666; line-height: 1.4;">
+            <strong>Pro Tip:</strong> You can type any number into the boxes. <br>
+            Set R = 150, r = 50 for a Deltoid.<br>
+            Set R = 200, r = 50 for an Astroid.
+        </div>
+    </div>
+
+    <div class="canvas-container">
+        <canvas id="simCanvas"></canvas>
+    </div>
+
+    <script>
+        // --- Configuration & State ---
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Initial values
+        let R = 150;
+        let r = 52;
+        let speed = 5;
+        let penColor = '#dc2626';
+        let penWidth = 2;
+        
+        let time = 0;
+        let isPaused = false;
+        let path = []; // Stores {x, y}
+        let animationId;
+        
+        // Recording State
+        let isRecording = false;
+        let gifHelper = null;
+        const FRAMES_TO_SKIP = 2; 
+        let frameCounter = 0;
+
+        // --- DOM Elements ---
+        const elRangeR = document.getElementById('range-R');
+        const elNumR = document.getElementById('num-R');
+        const elRange_r = document.getElementById('range-r');
+        const elNum_r = document.getElementById('num-r');
+        
+        // --- Synchronization Logic ---
+        
+        function updateGeometry(source) {
+            // Determine new values based on who triggered the event
+            let newR, newr;
+
+            if (source === 'range') {
+                newR = parseFloat(elRangeR.value);
+                newr = parseFloat(elRange_r.value);
+                // Sync number boxes
+                elNumR.value = newR;
+                elNum_r.value = newr;
+            } else {
+                newR = parseFloat(elNumR.value);
+                newr = parseFloat(elNum_r.value);
+                // Sync sliders (if within range)
+                elRangeR.value = newR;
+                elRange_r.value = newr;
+            }
+
+            // If geometry changed, reset the drawing
+            if (newR !== R || newr !== r) {
+                R = newR;
+                r = newr;
+                path = [];
+                time = 0;
+            }
+        }
+
+        // Attach listeners for R
+        elRangeR.addEventListener('input', () => updateGeometry('range'));
+        elNumR.addEventListener('input',   () => updateGeometry('number'));
+        
+        // Attach listeners for r
+        elRange_r.addEventListener('input', () => updateGeometry('range'));
+        elNum_r.addEventListener('input',   () => updateGeometry('number'));
+
+        // Other inputs
+        document.getElementById('input-speed').addEventListener('input', (e) => {
+            speed = parseFloat(e.target.value);
+        });
+        document.getElementById('input-color').addEventListener('input', (e) => {
+            penColor = e.target.value;
+        });
+        document.getElementById('input-width').addEventListener('input', (e) => {
+            penWidth = parseFloat(e.target.value);
+        });
+
+        // --- Layout Setup ---
+        function resize() {
+            const container = document.querySelector('.canvas-container');
+            const size = Math.min(container.clientWidth, container.clientHeight) - 40;
+            canvas.width = size;
+            canvas.height = size;
+            drawFrame(); 
+        }
+        window.addEventListener('resize', resize);
+        
+        // --- Math Helpers ---
+        function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+
+        function getPeriod(R_val, r_val) {
+            const RR = Math.round(R_val * 100);
+            const rr = Math.round(r_val * 100);
+            const common = gcd(RR, rr);
+            const num_rotations_center = rr / common; 
+            return num_rotations_center * 2 * Math.PI;
+        }
+
+        // --- Core Simulation ---
+        function update() {
+            if (isPaused) return;
+
+            // Speed factor
+            const step = 0.01 * speed;
+            time += step;
+
+            // Parametric Equations
+            const k = (R - r) / r;
+            const x = (R - r) * Math.cos(time) + r * Math.cos(k * time);
+            const y = (R - r) * Math.sin(time) - r * Math.sin(k * time);
+
+            path.push({x, y});
+            
+            // Recording Logic
+            if (isRecording) {
+                frameCounter++;
+                if (frameCounter % FRAMES_TO_SKIP === 0) {
+                    gifHelper.addFrame(canvas, {copy: true, delay: 20});
+                }
+                const maxTheta = getPeriod(R, r);
+                if (time > maxTheta + 0.1) {
+                    finishRecording();
+                }
+            }
+        }
+
+        function drawFrame() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+
+            ctx.clearRect(0, 0, w, h);
+            
+            // Dynamic scaling:
+            // The max extent of a hypocycloid is R. 
+            // We ensure R fits in the canvas (plus padding).
+            const scale = (w / 2 - 20) / R;
+            
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(scale, scale);
+
+            // 1. Draw Fixed Outer Circle
+            ctx.beginPath();
+            ctx.arc(0, 0, R, 0, Math.PI * 2);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1 / scale; 
+            ctx.stroke();
+
+            // 2. Draw Path
+            ctx.beginPath();
+            if (path.length > 0) {
+                ctx.moveTo(path[0].x, path[0].y);
+                for (let p of path) {
+                    ctx.lineTo(p.x, p.y);
+                }
+            }
+            ctx.strokeStyle = penColor;
+            ctx.lineWidth = penWidth / scale;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+
+            // 3. Current State
+            const k = (R - r) / r;
+            const cX = (R - r) * Math.cos(time);
+            const cY = (R - r) * Math.sin(time);
+            const pX = (R - r) * Math.cos(time) + r * Math.cos(k * time);
+            const pY = (R - r) * Math.sin(time) - r * Math.sin(k * time);
+
+            // 4. Draw Rolling Circle
+            ctx.beginPath();
+            ctx.arc(cX, cY, r, 0, Math.PI * 2);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1.5 / scale;
+            ctx.stroke();
+
+            // 5. Radius Line
+            ctx.beginPath();
+            ctx.moveTo(cX, cY);
+            ctx.lineTo(pX, pY);
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1 / scale;
+            ctx.stroke();
+
+            // 6. Pen Point
+            ctx.beginPath();
+            ctx.arc(pX, pY, 4 / scale, 0, Math.PI * 2);
+            ctx.fillStyle = penColor;
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        function loop() {
+            update();
+            drawFrame();
+            animationId = requestAnimationFrame(loop);
+        }
+
+        // --- Button Handlers ---
+        document.getElementById('btn-reset').addEventListener('click', () => {
+            path = [];
+            time = 0;
+            isPaused = false;
+        });
+
+        document.getElementById('btn-pause').addEventListener('click', () => {
+            isPaused = !isPaused;
+        });
+
+        // --- GIF Recording ---
+        const btnGif = document.getElementById('btn-gif');
+        const statusText = document.getElementById('status-text');
+
+        function startRecording() {
+            if(typeof GIF === 'undefined') {
+                alert("GIF library not loaded. Please ensure you have internet connection.");
+                return;
+            }
+
+            isRecording = true;
+            btnGif.textContent = "Recording...";
+            btnGif.classList.add('recording');
+            statusText.innerText = "Recording frames... Do not change tabs.";
+            
+            path = [];
+            time = 0;
+            
+            const workerStr = `importScripts('https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.js');`;
+            const workerBlob = new Blob([workerStr], { type: 'application/javascript' });
+            
+            gifHelper = new GIF({
+                workers: 2,
+                quality: 10,
+                width: canvas.width,
+                height: canvas.height,
+                workerScript: URL.createObjectURL(workerBlob)
+            });
+        }
+
+        function finishRecording() {
+            isRecording = false;
+            btnGif.textContent = "Processing...";
+            btnGif.classList.remove('recording');
+            statusText.innerText = "Rendering GIF... (Wait for download)";
+            
+            gifHelper.on('finished', function(blob) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `hypocycloid_R${R}_r${r}.gif`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                statusText.innerText = "Download complete!";
+                btnGif.textContent = "Record GIF";
+            });
+            gifHelper.render();
+        }
+
+        btnGif.addEventListener('click', () => {
+            if (!isRecording) startRecording();
+            else finishRecording(); 
+        });
+
+        // Init
+        resize();
+        loop();
+
+    </script>
+</body>
+</html>
